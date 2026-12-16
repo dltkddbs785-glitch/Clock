@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<title>시계</title>
+<style>
+  :root {
+    --bg: #000000;
+    --surface: #1c1c1e;
+    --border: #2c2c2e;
+    --text: #ffffff;
+    --muted: #8e8e93;
+    --orange: #ff9f0a;
+    --green-bg: rgba(48, 209, 88, 0.22);
+    --green-text: #30d158;
+    --red-bg: rgba(255, 69, 58, 0.24);
+    --red-text: #ff453a;
+    --gray-bg: rgba(142, 142, 147, 0.24);
+    --gray-text: #ffffff;
+    --gray-disabled: rgba(142, 142, 147, 0.14);
+    --gray-disabled-text: #5a5a5e;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Pretendard", "Helvetica Neue", sans-serif;
+    overflow: hidden;
+  }
+
+  .app {
+    width: 100%;
+    height: 100dvh;
+    max-width: 430px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .screen {
+    flex: 1;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .screen.active {
+    display: flex;
+  }
+
+  /* Header */
+  .nav-header {
+    padding: 10px 18px 8px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .nav-btn {
+    background: none;
+    border: none;
+    color: var(--orange);
+    font-size: 17px;
+    font-weight: 400;
+    cursor: pointer;
+  }
+  .large-title {
+    font-size: 34px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    padding: 2px 18px 10px 18px;
+  }
+
+  /* World Clock */
+  .list-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 18px 16px 18px;
+  }
+  .world-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 0;
+    border-top: 0.5px solid var(--border);
+  }
+  .world-row:last-child {
+    border-bottom: 0.5px solid var(--border);
+  }
+  .world-diff {
+    font-size: 14px;
+    color: var(--muted);
+    margin-bottom: 3px;
+  }
+  .world-city {
+    font-size: 26px;
+    font-weight: 400;
+  }
+  .world-time {
+    font-size: 46px;
+    font-weight: 300;
+    font-variant-numeric: tabular-nums;
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+  }
+  .world-ampm {
+    font-size: 19px;
+    font-weight: 400;
+  }
+
+  /* Alarm */
+  .alarm-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 0;
+    border-top: 0.5px solid var(--border);
+  }
+  .alarm-row:last-child {
+    border-bottom: 0.5px solid var(--border);
+  }
+  .alarm-time-wrap {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+  }
+  .alarm-ampm {
+    font-size: 22px;
+    font-weight: 300;
+  }
+  .alarm-time {
+    font-size: 48px;
+    font-weight: 300;
+    font-variant-numeric: tabular-nums;
+  }
+  .alarm-label {
+    font-size: 14px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .alarm-row.off .alarm-time-wrap,
+  .alarm-row.off .alarm-label {
+    color: var(--muted);
+  }
+  .ios-switch {
+    width: 51px;
+    height: 31px;
+    border-radius: 16px;
+    background: #39393d;
+    position: relative;
+    border: none;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .ios-switch.on {
+    background: #30d158;
+  }
+  .ios-switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 27px;
+    height: 27px;
+    border-radius: 50%;
+    background: #ffffff;
+    transition: transform 0.2s;
+  }
+  .ios-switch.on::after {
+    transform: translateX(20px);
+  }
+
+  /* Stopwatch */
+  .sw-container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 0 18px;
+    overflow: hidden;
+    position: relative;
+  }
+  .sw-secret-trigger {
+    position: absolute;
+    right: 6px;
+    top: 245px;
+    width: 100px;
+    height: 75px;
+    background: transparent;
+    border: none;
+    outline: none;
+    z-index: 20;
+    cursor: default;
+  }
+  .sw-display-wrap {
+    flex: 0 0 310px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding-top: 32px;
+  }
+  .sw-time {
+    font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    font-size: 90px;
+    font-weight: 100;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .sw-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2px 18px 2px;
+    flex-shrink: 0;
+    position: relative;
+  }
+  .sw-dots {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+  }
+  .sw-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ffffff;
+  }
+  .sw-dot.dim {
+    background: #555558;
+  }
+
+  .circle-btn-outer {
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    padding: 0;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .circle-btn {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    border: none;
+    box-shadow: none;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 400;
+    cursor: pointer;
+    transition: transform 0.08s ease, filter 0.08s ease;
+  }
+  .circle-btn:active {
+    transform: scale(0.95);
+    filter: brightness(1.18);
+  }
+  .circle-btn.gray {
+    background: #2c2c2e;
+    color: #ffffff;
+  }
+  .circle-btn.gray.disabled {
+    background: #1c1c1e;
+    color: #5a5a5e;
+  }
+  .circle-btn.green {
+    background: #0a2a14;
+    color: #30d158;
+  }
+  .circle-btn.red {
+    background: #330c09;
+    color: #ff453a;
+  }
+  .circle-btn.orange {
+    background: #301d04;
+    color: #ff9f0a;
+  }
+
+  .laps-list {
+    flex: 1;
+    overflow-y: auto;
+    border-top: 0.5px solid var(--border);
+  }
+  .lap-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 2px;
+    border-bottom: 0.5px solid var(--border);
+    font-size: 17px;
+    font-variant-numeric: tabular-nums;
+  }
+  .lap-row.best { color: var(--green-text); }
+  .lap-row.worst { color: var(--red-text); }
+
+  /* Timer */
+  .timer-container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 0 18px;
+  }
+  .timer-display-wrap {
+    height: 230px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .timer-time {
+    font-size: 76px;
+    font-weight: 200;
+    font-variant-numeric: tabular-nums;
+  }
+  .timer-presets {
+    display: flex;
+    gap: 10px;
+    margin-top: 18px;
+  }
+  .preset-pill {
+    background: var(--surface);
+    color: var(--text);
+    border: none;
+    border-radius: 16px;
+    padding: 7px 14px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .preset-pill.active {
+    background: rgba(255, 159, 10, 0.24);
+    color: var(--orange);
+  }
+
+  /* Bottom Tab Bar - iOS 26 Floating Liquid Glass Pill */
+  .tab-bar-wrap {
+    padding: 6px 20px calc(10px + env(safe-area-inset-bottom)) 20px;
+    background: transparent;
+    flex-shrink: 0;
+  }
+  .tab-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: rgba(28, 28, 30, 0.88);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 8px 24px rgba(0, 0, 0, 0.45);
+    border-radius: 9999px;
+    padding: 4px;
+    gap: 2px;
+  }
+  .tab-item {
+    background: none;
+    border: none;
+    color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 6px 4px;
+    border-radius: 9999px;
+    font-size: 10.5px;
+    font-weight: 500;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+  .tab-item.active {
+    background: rgba(255, 255, 255, 0.16);
+    color: var(--orange);
+  }
+  .tab-icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  @media (min-width: 520px) {
+    body {
+      background: #111113;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .app {
+      height: min(860px, 94dvh);
+      border-radius: 44px;
+      border: 1px solid #2c2c2e;
+      overflow: hidden;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- World Clock -->
+  <section class="screen" id="screen-world">
+    <div class="nav-header">
+      <button class="nav-btn">편집</button>
+      <button class="nav-btn" style="font-size: 24px; line-height: 1;">+</button>
+    </div>
+    <h1 class="large-title">세계 시계</h1>
+    <div class="list-scroll" id="worldList"></div>
+  </section>
+
+  <!-- Alarm -->
+  <section class="screen" id="screen-alarm">
+    <div class="nav-header">
+      <button class="nav-btn">편집</button>
+      <button class="nav-btn" style="font-size: 24px; line-height: 1;">+</button>
+    </div>
+    <h1 class="large-title">알람</h1>
+    <div class="list-scroll" id="alarmList"></div>
+  </section>
+
+  <!-- Stopwatch -->
+  <section class="screen active" id="screen-stopwatch">
+    <div class="sw-container">
+      <button class="sw-secret-trigger" id="swSecretTrigger" aria-hidden="true" tabindex="-1"></button>
+      <div class="sw-display-wrap">
+        <div class="sw-time" id="swTime">00:00.00</div>
+      </div>
+
+      <div class="sw-controls">
+        <div class="circle-btn-outer gray disabled" id="swLeftOuter">
+          <button class="circle-btn gray disabled" id="swLeftBtn">랩</button>
+        </div>
+        <div class="sw-dots">
+          <span class="sw-dot"></span>
+          <span class="sw-dot dim"></span>
+        </div>
+        <div class="circle-btn-outer green" id="swRightOuter">
+          <button class="circle-btn green" id="swRightBtn">시작</button>
+        </div>
+      </div>
+
+      <div class="laps-list" id="lapsList"></div>
+    </div>
+  </section>
+
+  <!-- Timer -->
+  <section class="screen" id="screen-timer">
+    <div class="nav-header">
+      <button class="nav-btn">편집</button>
+      <div></div>
+    </div>
+    <h1 class="large-title">타이머</h1>
+    <div class="timer-container">
+      <div class="timer-display-wrap">
+        <div class="timer-time" id="timerDisplay">05:00</div>
+        <div class="timer-presets" id="timerPresets">
+          <button class="preset-pill" data-sec="60">1분</button>
+          <button class="preset-pill" data-sec="180">3분</button>
+          <button class="preset-pill active" data-sec="300">5분</button>
+          <button class="preset-pill" data-sec="600">10분</button>
+        </div>
+      </div>
+      <div class="sw-controls">
+        <div class="circle-btn-outer gray disabled" id="tmLeftOuter">
+          <button class="circle-btn gray disabled" id="tmLeftBtn">취소</button>
+        </div>
+        <div class="circle-btn-outer green" id="tmRightOuter">
+          <button class="circle-btn green" id="tmRightBtn">시작</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tab Bar -->
+  <div class="tab-bar-wrap">
+    <nav class="tab-bar">
+      <button class="tab-item" data-tab="world">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="9"></circle>
+          <ellipse cx="12" cy="12" rx="4" ry="9"></ellipse>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+        </svg>
+        <span>세계 시계</span>
+      </button>
+      <button class="tab-item" data-tab="alarm">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="13" r="8"></circle>
+          <polyline points="12 9 12 13 15 15"></polyline>
+          <line x1="5" y1="3" x2="2" y2="6"></line>
+          <line x1="19" y1="3" x2="22" y2="6"></line>
+        </svg>
+        <span>알람</span>
+      </button>
+      <button class="tab-item active" data-tab="stopwatch">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none">
+          <line x1="10" y1="2.5" x2="14" y2="2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"></line>
+          <line x1="12" y1="2.5" x2="12" y2="5" stroke="currentColor" stroke-width="2"></line>
+          <circle cx="12" cy="13" r="8" fill="currentColor"></circle>
+          <line x1="12" y1="13" x2="12" y2="8.5" stroke="#1c1c1e" stroke-width="2" stroke-linecap="round"></line>
+        </svg>
+        <span>스톱워치</span>
+      </button>
+      <button class="tab-item" data-tab="timer">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="9"></circle>
+          <polyline points="12 7 12 12 15.5 14"></polyline>
+        </svg>
+        <span>타이머</span>
+      </button>
+    </nav>
+  </div>
+</div>
+
+<script>
+(() => {
+  // Tabs
+  const tabs = document.querySelectorAll('.tab-item');
+  const screens = document.querySelectorAll('.screen');
+  tabs.forEach(t => {
+    t.addEventListener('click', () => {
+      const target = t.dataset.tab;
+      tabs.forEach(x => x.classList.toggle('active', x === t));
+      screens.forEach(s => s.classList.toggle('active', s.id === `screen-${target}`));
+    });
+  });
+
+  // World Clock
+  const cities = [
+    { name: '서울', tz: 'Asia/Seoul', diff: '오늘, +0시간' },
+    { name: '도쿄', tz: 'Asia/Tokyo', diff: '오늘, +0시간' },
+    { name: '런던', tz: 'Europe/London', diff: '오늘, -9시간' },
+    { name: '뉴욕', tz: 'America/New_York', diff: '어제, -14시간' }
+  ];
+  const worldList = document.getElementById('worldList');
+  function updateWorld() {
+    const now = new Date();
+    worldList.innerHTML = cities.map(c => {
+      const fmt = new Intl.DateTimeFormat('ko-KR', {
+        timeZone: c.tz,
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true
+      }).formatToParts(now);
+      const dayPeriod = fmt.find(p => p.type === 'dayPeriod')?.value || '';
+      const hour = fmt.find(p => p.type === 'hour')?.value || '0';
+      const minute = fmt.find(p => p.type === 'minute')?.value || '00';
+      return `
+        <div class="world-row">
+          <div>
+            <div class="world-diff">${c.diff}</div>
+            <div class="world-city">${c.name}</div>
+          </div>
+          <div class="world-time">
+            <span class="world-ampm">${dayPeriod}</span>
+            <span>${hour}:${minute}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+  updateWorld();
+  setInterval(updateWorld, 10000);
+
+  // Alarms
+  const alarms = [
+    { ampm: '오전', time: '7:00', label: '알람', on: true },
+    { ampm: '오전', time: '7:30', label: '출근 준비', on: false },
+    { ampm: '오후', time: '12:30', label: '점심', on: false }
+  ];
+  const alarmList = document.getElementById('alarmList');
+  function renderAlarms() {
+    alarmList.innerHTML = alarms.map((a, i) => `
+      <div class="alarm-row ${a.on ? '' : 'off'}">
+        <div>
+          <div class="alarm-time-wrap">
+            <span class="alarm-ampm">${a.ampm}</span>
+            <span class="alarm-time">${a.time}</span>
+          </div>
+          <div class="alarm-label">${a.label}</div>
+        </div>
+        <button class="ios-switch ${a.on ? 'on' : ''}" data-idx="${i}" aria-label="알람 켜기/끄기"></button>
+      </div>
+    `).join('');
+  }
+  alarmList.addEventListener('click', (e) => {
+    const sw = e.target.closest('.ios-switch');
+    if (!sw) return;
+    const idx = Number(sw.dataset.idx);
+    alarms[idx].on = !alarms[idx].on;
+    renderAlarms();
+  });
+  renderAlarms();
+
+  // Stopwatch (Magic rule: ONLY when stopped, second decimal digit is always 8!)
+  const swTime = document.getElementById('swTime');
+  const swLeftBtn = document.getElementById('swLeftBtn');
+  const swLeftOuter = document.getElementById('swLeftOuter');
+  const swRightBtn = document.getElementById('swRightBtn');
+  const swRightOuter = document.getElementById('swRightOuter');
+  const lapsList = document.getElementById('lapsList');
+
+  const swSecretTrigger = document.getElementById('swSecretTrigger');
+
+  let swRunning = false;
+  let swStartMs = 0;
+  let swAccumMs = 0;
+  let swLapStartMs = 0;
+  let swRaf = null;
+  let laps = [];
+  let forceEightNextStop = false;
+
+  swSecretTrigger.addEventListener('click', () => {
+    forceEightNextStop = true;
+  });
+
+  function formatSw(ms) {
+    const totalCs = Math.floor(ms / 10);
+    const cs = totalCs % 100;
+    const totalSec = Math.floor(totalCs / 100);
+    const sec = totalSec % 60;
+    const min = Math.floor(totalSec / 60);
+    return `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
+  }
+
+  function forceLastDigitEight(ms) {
+    const totalCs = Math.floor(ms / 10);
+    const baseTen = Math.floor(totalCs / 10) * 10;
+    const forcedCs = baseTen + 8;
+    return forcedCs * 10;
+  }
+
+  function updateSwButtons() {
+    if (swRunning) {
+      swRightBtn.textContent = '중단';
+      swRightBtn.className = 'circle-btn red';
+      swRightOuter.className = 'circle-btn-outer red';
+
+      swLeftBtn.textContent = '랩';
+      swLeftBtn.className = 'circle-btn gray';
+      swLeftOuter.className = 'circle-btn-outer gray';
+    } else {
+      swRightBtn.textContent = '시작';
+      swRightBtn.className = 'circle-btn green';
+      swRightOuter.className = 'circle-btn-outer green';
+
+      if (swAccumMs > 0) {
+        swLeftBtn.textContent = '재설정';
+        swLeftBtn.className = 'circle-btn gray';
+        swLeftOuter.className = 'circle-btn-outer gray';
+      } else {
+        swLeftBtn.textContent = '랩';
+        swLeftBtn.className = 'circle-btn gray disabled';
+        swLeftOuter.className = 'circle-btn-outer gray disabled';
+      }
+    }
+  }
+
+  function renderLaps() {
+    if (laps.length === 0) {
+      lapsList.innerHTML = '';
+      return;
+    }
+    let minIdx = -1, maxIdx = -1;
+    if (laps.length >= 2) {
+      let minV = Infinity, maxV = -Infinity;
+      laps.forEach((v, i) => {
+        if (v < minV) { minV = v; minIdx = i; }
+        if (v > maxV) { maxV = v; maxIdx = i; }
+      });
+    }
+    lapsList.innerHTML = laps.map((ms, i) => {
+      const num = laps.length - i;
+      const cls = i === minIdx ? 'best' : (i === maxIdx ? 'worst' : '');
+      return `
+        <div class="lap-row ${cls}">
+          <span>랩 ${num}</span>
+          <span>${formatSw(ms)}</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function tickSw() {
+    if (!swRunning) return;
+    const elapsed = swAccumMs + (performance.now() - swStartMs);
+    swTime.textContent = formatSw(elapsed);
+    swRaf = requestAnimationFrame(tickSw);
+  }
+
+  swRightBtn.addEventListener('click', () => {
+    if (!swRunning) {
+      swRunning = true;
+      swStartMs = performance.now();
+      updateSwButtons();
+      tickSw();
+    } else {
+      swRunning = false;
+      cancelAnimationFrame(swRaf);
+      const rawElapsed = swAccumMs + (performance.now() - swStartMs);
+      if (forceEightNextStop) {
+        swAccumMs = forceLastDigitEight(rawElapsed);
+        forceEightNextStop = false;
+      } else {
+        swAccumMs = rawElapsed;
+      }
+      swTime.textContent = formatSw(swAccumMs);
+      updateSwButtons();
+    }
+  });
+
+  swLeftBtn.addEventListener('click', () => {
+    if (swRunning) {
+      const elapsed = swAccumMs + (performance.now() - swStartMs);
+      const lapTime = elapsed - swLapStartMs;
+      swLapStartMs = elapsed;
+      laps.unshift(lapTime);
+      renderLaps();
+    } else if (swAccumMs > 0) {
+      swAccumMs = 0;
+      swLapStartMs = 0;
+      laps = [];
+      swTime.textContent = '00:00.00';
+      renderLaps();
+      updateSwButtons();
+    }
+  });
+
+  // Timer
+  const timerDisplay = document.getElementById('timerDisplay');
+  const tmLeftBtn = document.getElementById('tmLeftBtn');
+  const tmLeftOuter = document.getElementById('tmLeftOuter');
+  const tmRightBtn = document.getElementById('tmRightBtn');
+  const tmRightOuter = document.getElementById('tmRightOuter');
+  const timerPresets = document.getElementById('timerPresets');
+
+  let tmTotalSec = 300;
+  let tmRemainSec = 300;
+  let tmRunning = false;
+  let tmInterval = null;
+
+  function formatTm(s) {
+    const m = Math.floor(s / 60);
+    const sec = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+  }
+
+  function updateTimerUI() {
+    timerDisplay.textContent = formatTm(tmRemainSec);
+    if (tmRunning) {
+      tmRightBtn.textContent = '일시 정지';
+      tmRightBtn.className = 'circle-btn orange';
+      tmRightOuter.className = 'circle-btn-outer orange';
+      tmLeftBtn.className = 'circle-btn gray';
+      tmLeftOuter.className = 'circle-btn-outer gray';
+    } else {
+      tmRightBtn.textContent = '시작';
+      tmRightBtn.className = 'circle-btn green';
+      tmRightOuter.className = 'circle-btn-outer green';
+      if (tmRemainSec !== tmTotalSec) {
+        tmLeftBtn.className = 'circle-btn gray';
+        tmLeftOuter.className = 'circle-btn-outer gray';
+      } else {
+        tmLeftBtn.className = 'circle-btn gray disabled';
+        tmLeftOuter.className = 'circle-btn-outer gray disabled';
+      }
+    }
+  }
+
+  timerPresets.addEventListener('click', (e) => {
+    const pill = e.target.closest('.preset-pill');
+    if (!pill || tmRunning) return;
+    document.querySelectorAll('.preset-pill').forEach(p => p.classList.toggle('active', p === pill));
+    tmTotalSec = Number(pill.dataset.sec);
+    tmRemainSec = tmTotalSec;
+    updateTimerUI();
+  });
+
+  tmRightBtn.addEventListener('click', () => {
+    if (tmRunning) {
+      tmRunning = false;
+      clearInterval(tmInterval);
+      updateTimerUI();
+    } else {
+      if (tmRemainSec <= 0) tmRemainSec = tmTotalSec;
+      tmRunning = true;
+      updateTimerUI();
+      tmInterval = setInterval(() => {
+        tmRemainSec--;
+        if (tmRemainSec <= 0) {
+          tmRemainSec = 0;
+          tmRunning = false;
+          clearInterval(tmInterval);
+        }
+        updateTimerUI();
+      }, 1000);
+    }
+  });
+
+  tmLeftBtn.addEventListener('click', () => {
+    if (!tmRunning && tmRemainSec === tmTotalSec) return;
+    tmRunning = false;
+    clearInterval(tmInterval);
+    tmRemainSec = tmTotalSec;
+    updateTimerUI();
+  });
+
+  updateSwButtons();
+  updateTimerUI();
+})();
+</script>
+</body>
+</html>
