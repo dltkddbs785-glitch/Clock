@@ -199,6 +199,7 @@
     overflow: hidden;
     position: relative;
   }
+  /* Invisible button: forces last digit to 8 (between decimal and start) */
   .sw-secret-trigger {
     position: absolute;
     right: 6px;
@@ -211,13 +212,45 @@
     z-index: 20;
     cursor: default;
   }
-  .sw-display-wrap {
-    flex: 0 0 310px;
+  /* Invisible button: forces last digit to 0 (to the left of Stop/Start button) */
+  .sw-secret-zero-trigger {
+    position: absolute;
+    right: 84px;
+    top: 0;
+    width: 78px;
+    height: 78px;
+    background: transparent;
+    border: none;
+    outline: none;
+    z-index: 25;
+    cursor: default;
+  }
+
+  .sw-pager {
+    flex: 0 0 min(368px, 44vh);
+    width: 100%;
+    overflow: hidden;
+    position: relative;
+    touch-action: pan-y;
+  }
+  .sw-track {
+    display: flex;
+    width: 200%;
+    height: 100%;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+  .sw-track.dragging {
+    transition: none;
+  }
+  .sw-page {
+    width: 50%;
+    height: 100%;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding-top: 32px;
+    flex-shrink: 0;
   }
   .sw-time {
     font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
@@ -227,35 +260,46 @@
     font-variant-numeric: tabular-nums;
     line-height: 1;
     -webkit-font-smoothing: antialiased;
+    padding-top: 12px;
+  }
+  .sw-analog-svg {
+    width: min(344px, 42vh);
+    height: min(344px, 42vh);
+    display: block;
+    overflow: visible;
   }
 
   .sw-controls {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 2px 18px 2px;
+    padding: 0 0 18px 0;
     flex-shrink: 0;
     position: relative;
+    margin-top: -8px;
   }
   .sw-dots {
     display: flex;
     gap: 8px;
     align-items: center;
     justify-content: center;
+    padding: 8px 10px;
+    cursor: pointer;
   }
   .sw-dot {
     width: 7px;
     height: 7px;
     border-radius: 50%;
     background: #ffffff;
+    transition: background-color 0.2s ease;
   }
   .sw-dot.dim {
     background: #555558;
   }
 
   .circle-btn-outer {
-    width: 68px;
-    height: 68px;
+    width: 78px;
+    height: 78px;
     border-radius: 50%;
     padding: 0;
     border: none;
@@ -271,7 +315,7 @@
     border: none;
     box-shadow: none;
     font-family: inherit;
-    font-size: 16px;
+    font-size: 17px;
     font-weight: 400;
     cursor: pointer;
     transition: transform 0.08s ease, filter 0.08s ease;
@@ -396,8 +440,8 @@
     color: var(--orange);
   }
   .tab-icon {
-    width: 22px;
-    height: 22px;
+    width: 23px;
+    height: 23px;
   }
 
   @media (min-width: 520px) {
@@ -442,17 +486,42 @@
   <section class="screen active" id="screen-stopwatch">
     <div class="sw-container">
       <button class="sw-secret-trigger" id="swSecretTrigger" aria-hidden="true" tabindex="-1"></button>
-      <div class="sw-display-wrap">
-        <div class="sw-time" id="swTime">00:00.00</div>
+
+      <div class="sw-pager" id="swPager">
+        <div class="sw-track" id="swTrack">
+          <!-- Page 0: Digital -->
+          <div class="sw-page">
+            <div class="sw-time" id="swTime">00:00.00</div>
+          </div>
+          <!-- Page 1: Analog -->
+          <div class="sw-page">
+            <svg class="sw-analog-svg" id="swAnalogSvg" viewBox="0 0 340 340" aria-label="아날로그 스톱워치">
+              <g id="swMainTicks"></g>
+              <g id="swSubTicks"></g>
+              <text id="swAnalogDigital" x="170" y="219" text-anchor="middle" fill="#ffffff" font-size="22" font-weight="400" style="font-variant-numeric: tabular-nums;">00:00.00</text>
+              <!-- Subdial Minute Hand (center 170, 108) -->
+              <g id="swMinHand" transform="rotate(0 170 108)">
+                <line x1="170" y1="108" x2="170" y2="70" stroke="#ff9f0a" stroke-width="2" stroke-linecap="round"></line>
+                <circle cx="170" cy="108" r="3" fill="#ff9f0a"></circle>
+              </g>
+              <!-- Main Second Hand (center 170, 170) -->
+              <g id="swSecHand" transform="rotate(0 170 170)">
+                <line x1="170" y1="210" x2="170" y2="10" stroke="#ff9f0a" stroke-width="2.2" stroke-linecap="round"></line>
+                <circle cx="170" cy="170" r="4.2" fill="#000000" stroke="#ff9f0a" stroke-width="2.2"></circle>
+              </g>
+            </svg>
+          </div>
+        </div>
       </div>
 
       <div class="sw-controls">
+        <button class="sw-secret-zero-trigger" id="swSecretZeroTrigger" aria-hidden="true" tabindex="-1"></button>
         <div class="circle-btn-outer gray disabled" id="swLeftOuter">
           <button class="circle-btn gray disabled" id="swLeftBtn">랩</button>
         </div>
-        <div class="sw-dots">
-          <span class="sw-dot"></span>
-          <span class="sw-dot dim"></span>
+        <div class="sw-dots" id="swDots">
+          <span class="sw-dot" id="swDot0"></span>
+          <span class="sw-dot dim" id="swDot1"></span>
         </div>
         <div class="circle-btn-outer green" id="swRightOuter">
           <button class="circle-btn green" id="swRightBtn">시작</button>
@@ -495,35 +564,55 @@
   <div class="tab-bar-wrap">
     <nav class="tab-bar">
       <button class="tab-item" data-tab="world">
-        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-          <circle cx="12" cy="12" r="9"></circle>
-          <ellipse cx="12" cy="12" rx="4" ry="9"></ellipse>
-          <line x1="3" y1="12" x2="21" y2="12"></line>
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none">
+          <defs>
+            <mask id="globeCut">
+              <rect width="24" height="24" fill="#ffffff"></rect>
+              <ellipse cx="12" cy="12" rx="4.4" ry="9" stroke="#000000" stroke-width="1.35" fill="none"></ellipse>
+              <line x1="12" y1="3" x2="12" y2="21" stroke="#000000" stroke-width="1.35"></line>
+              <line x1="3" y1="12" x2="21" y2="12" stroke="#000000" stroke-width="1.35"></line>
+              <path d="M4.2 8.2 Q12 9.4 19.8 8.2" stroke="#000000" stroke-width="1.25" fill="none"></path>
+              <path d="M4.2 15.8 Q12 14.6 19.8 15.8" stroke="#000000" stroke-width="1.25" fill="none"></path>
+            </mask>
+          </defs>
+          <circle cx="12" cy="12" r="8.8" fill="currentColor" mask="url(#globeCut)"></circle>
         </svg>
         <span>세계 시계</span>
       </button>
       <button class="tab-item" data-tab="alarm">
-        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-          <circle cx="12" cy="13" r="8"></circle>
-          <polyline points="12 9 12 13 15 15"></polyline>
-          <line x1="5" y1="3" x2="2" y2="6"></line>
-          <line x1="19" y1="3" x2="22" y2="6"></line>
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none">
+          <defs>
+            <mask id="alarmCut">
+              <rect width="24" height="24" fill="#ffffff"></rect>
+              <polyline points="8.8 11.2 12 13.4 12 8.2" stroke="#000000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"></polyline>
+            </mask>
+          </defs>
+          <line x1="6.4" y1="3.4" x2="3.2" y2="6.2" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"></line>
+          <line x1="17.6" y1="3.4" x2="20.8" y2="6.2" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"></line>
+          <circle cx="12" cy="13.2" r="8.2" fill="currentColor" mask="url(#alarmCut)"></circle>
         </svg>
         <span>알람</span>
       </button>
       <button class="tab-item active" data-tab="stopwatch">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none">
-          <line x1="10" y1="2.5" x2="14" y2="2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"></line>
-          <line x1="12" y1="2.5" x2="12" y2="5" stroke="currentColor" stroke-width="2"></line>
-          <circle cx="12" cy="13" r="8" fill="currentColor"></circle>
-          <line x1="12" y1="13" x2="12" y2="8.5" stroke="#1c1c1e" stroke-width="2" stroke-linecap="round"></line>
+          <defs>
+            <mask id="swCut">
+              <rect width="24" height="24" fill="#ffffff"></rect>
+              <line x1="12" y1="13.4" x2="12" y2="8.2" stroke="#000000" stroke-width="2" stroke-linecap="round"></line>
+            </mask>
+          </defs>
+          <line x1="9.6" y1="2.4" x2="14.4" y2="2.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"></line>
+          <line x1="12" y1="2.4" x2="12" y2="5.2" stroke="currentColor" stroke-width="2"></line>
+          <circle cx="12" cy="13.4" r="8.2" fill="currentColor" mask="url(#swCut)"></circle>
         </svg>
         <span>스톱워치</span>
       </button>
       <button class="tab-item" data-tab="timer">
-        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-          <circle cx="12" cy="12" r="9"></circle>
-          <polyline points="12 7 12 12 15.5 14"></polyline>
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none">
+          <line x1="10.2" y1="2.4" x2="13.8" y2="2.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></line>
+          <path d="M12 4.6 A8.4 8.4 0 1 1 5.6 7.6" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" fill="none"></path>
+          <line x1="12" y1="13" x2="8.6" y2="9.6" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"></line>
+          <circle cx="12" cy="13" r="1.4" fill="currentColor"></circle>
         </svg>
         <span>타이머</span>
       </button>
@@ -611,15 +700,180 @@
   });
   renderAlarms();
 
-  // Stopwatch (Magic rule: ONLY when stopped, second decimal digit is always 8!)
+  // Build Analog Stopwatch Dial SVG
+  const swMainTicks = document.getElementById('swMainTicks');
+  const swSubTicks = document.getElementById('swSubTicks');
+  (function buildAnalogDial() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const cx = 170, cy = 170, rOuter = 162;
+
+    // 240 ticks (every 0.25s around 60s)
+    for (let i = 0; i < 240; i++) {
+      const deg = (i / 240) * 360;
+      const rad = (deg - 90) * Math.PI / 180;
+      const isFive = i % 20 === 0;
+      const isSec = i % 4 === 0;
+      const len = isSec ? 13 : 7;
+      const r1 = rOuter;
+      const r2 = rOuter - len;
+
+      const line = document.createElementNS(ns, 'line');
+      line.setAttribute('x1', (cx + r1 * Math.cos(rad)).toFixed(2));
+      line.setAttribute('y1', (cy + r1 * Math.sin(rad)).toFixed(2));
+      line.setAttribute('x2', (cx + r2 * Math.cos(rad)).toFixed(2));
+      line.setAttribute('y2', (cy + r2 * Math.sin(rad)).toFixed(2));
+      line.setAttribute('stroke', isFive ? '#ffffff' : (isSec ? '#ffffff' : '#636366'));
+      line.setAttribute('stroke-width', isFive ? '2.1' : (isSec ? '1.6' : '1.1'));
+      swMainTicks.appendChild(line);
+    }
+
+    // Main numbers: 60, 5, 10, ..., 55
+    const rNum = 132;
+    for (let s = 5; s <= 60; s += 5) {
+      const deg = (s / 60) * 360;
+      const rad = (deg - 90) * Math.PI / 180;
+      const txt = document.createElementNS(ns, 'text');
+      txt.setAttribute('x', (cx + rNum * Math.cos(rad)).toFixed(2));
+      txt.setAttribute('y', (cy + rNum * Math.sin(rad) + 9).toFixed(2));
+      txt.setAttribute('text-anchor', 'middle');
+      txt.setAttribute('fill', '#ffffff');
+      txt.setAttribute('font-size', '26');
+      txt.setAttribute('font-weight', '400');
+      txt.textContent = String(s);
+      swMainTicks.appendChild(txt);
+    }
+
+    // Subdial (30 min) centered at (170, 108)
+    const sx = 170, sy = 108, srOuter = 44;
+    for (let i = 0; i < 60; i++) {
+      const deg = (i / 60) * 360;
+      const rad = (deg - 90) * Math.PI / 180;
+      const isFive = i % 10 === 0;
+      const isMin = i % 2 === 0;
+      const len = isMin ? 6.5 : 4;
+      const line = document.createElementNS(ns, 'line');
+      line.setAttribute('x1', (sx + srOuter * Math.cos(rad)).toFixed(2));
+      line.setAttribute('y1', (sy + srOuter * Math.sin(rad)).toFixed(2));
+      line.setAttribute('x2', (sx + (srOuter - len) * Math.cos(rad)).toFixed(2));
+      line.setAttribute('y2', (sy + (srOuter - len) * Math.sin(rad)).toFixed(2));
+      line.setAttribute('stroke', isFive ? '#ffffff' : '#636366');
+      line.setAttribute('stroke-width', isFive ? '1.3' : '0.9');
+      swSubTicks.appendChild(line);
+    }
+    const srNum = 30;
+    for (let m = 5; m <= 30; m += 5) {
+      const deg = (m / 30) * 360;
+      const rad = (deg - 90) * Math.PI / 180;
+      const txt = document.createElementNS(ns, 'text');
+      txt.setAttribute('x', (sx + srNum * Math.cos(rad)).toFixed(2));
+      txt.setAttribute('y', (sy + srNum * Math.sin(rad) + 4.5).toFixed(2));
+      txt.setAttribute('text-anchor', 'middle');
+      txt.setAttribute('fill', '#ffffff');
+      txt.setAttribute('font-size', '12');
+      txt.setAttribute('font-weight', '400');
+      txt.textContent = String(m);
+      swSubTicks.appendChild(txt);
+    }
+  })();
+
+  // Stopwatch Swipe Pager (0 = Digital, 1 = Analog)
+  const swPager = document.getElementById('swPager');
+  const swTrack = document.getElementById('swTrack');
+  const swDots = document.getElementById('swDots');
+  const swDot0 = document.getElementById('swDot0');
+  const swDot1 = document.getElementById('swDot1');
+  let swPage = 0;
+
+  function setSwPage(page) {
+    swPage = Math.max(0, Math.min(1, page));
+    swTrack.classList.remove('dragging');
+    swTrack.style.transform = `translate3d(${-swPage * 50}%, 0, 0)`;
+    swDot0.classList.toggle('dim', swPage !== 0);
+    swDot1.classList.toggle('dim', swPage !== 1);
+  }
+  swDots.addEventListener('click', () => {
+    setSwPage(swPage === 0 ? 1 : 0);
+  });
+
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragging = false;
+  let dragDeltaX = 0;
+  let dragAxisLocked = null;
+
+  function onSwipeStart(x, y) {
+    dragStartX = x;
+    dragStartY = y;
+    dragDeltaX = 0;
+    dragging = true;
+    dragAxisLocked = null;
+  }
+  function onSwipeMove(x, y) {
+    if (!dragging) return;
+    const dx = x - dragStartX;
+    const dy = y - dragStartY;
+    if (!dragAxisLocked) {
+      if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+        dragAxisLocked = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+        if (dragAxisLocked === 'x') swTrack.classList.add('dragging');
+      } else {
+        return;
+      }
+    }
+    if (dragAxisLocked !== 'x') return;
+    dragDeltaX = dx;
+    const pagerW = swPager.clientWidth || 360;
+    const basePct = -swPage * 50;
+    let deltaPct = (dx / pagerW) * 50;
+    // Resist overscroll
+    if ((swPage === 0 && dx > 0) || (swPage === 1 && dx < 0)) {
+      deltaPct *= 0.25;
+    }
+    swTrack.style.transform = `translate3d(${basePct + deltaPct}%, 0, 0)`;
+  }
+  function onSwipeEnd() {
+    if (!dragging) return;
+    dragging = false;
+    if (dragAxisLocked === 'x') {
+      if (dragDeltaX < -45 && swPage === 0) {
+        setSwPage(1);
+      } else if (dragDeltaX > 45 && swPage === 1) {
+        setSwPage(0);
+      } else {
+        setSwPage(swPage);
+      }
+    }
+    dragAxisLocked = null;
+  }
+
+  swPager.addEventListener('touchstart', e => {
+    if (e.touches.length === 1) onSwipeStart(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: true });
+  swPager.addEventListener('touchmove', e => {
+    if (e.touches.length === 1) onSwipeMove(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: true });
+  swPager.addEventListener('touchend', onSwipeEnd);
+  swPager.addEventListener('touchcancel', onSwipeEnd);
+  swPager.addEventListener('mousedown', e => {
+    onSwipeStart(e.clientX, e.clientY);
+  });
+  window.addEventListener('mousemove', e => {
+    if (dragging) onSwipeMove(e.clientX, e.clientY);
+  });
+  window.addEventListener('mouseup', onSwipeEnd);
+
+  // Stopwatch Logic
   const swTime = document.getElementById('swTime');
+  const swAnalogDigital = document.getElementById('swAnalogDigital');
+  const swSecHand = document.getElementById('swSecHand');
+  const swMinHand = document.getElementById('swMinHand');
   const swLeftBtn = document.getElementById('swLeftBtn');
   const swLeftOuter = document.getElementById('swLeftOuter');
   const swRightBtn = document.getElementById('swRightBtn');
   const swRightOuter = document.getElementById('swRightOuter');
   const lapsList = document.getElementById('lapsList');
-
   const swSecretTrigger = document.getElementById('swSecretTrigger');
+  const swSecretZeroTrigger = document.getElementById('swSecretZeroTrigger');
 
   let swRunning = false;
   let swStartMs = 0;
@@ -627,14 +881,23 @@
   let swLapStartMs = 0;
   let swRaf = null;
   let laps = [];
-  let forceEightNextStop = false;
+  let forceNextStopDigit = null; // 0~5 or 6~9 (one-shot)
+  let lowTriggerCount = 0;
+  let highTriggerCount = 0;
 
   swSecretTrigger.addEventListener('click', () => {
-    forceEightNextStop = true;
+    lowTriggerCount = 0;
+    highTriggerCount = Math.min(4, highTriggerCount + 1);
+    forceNextStopDigit = 10 - highTriggerCount; // 9 -> 8 -> 7 -> 6
+  });
+  swSecretZeroTrigger.addEventListener('click', () => {
+    highTriggerCount = 0;
+    lowTriggerCount = Math.min(6, lowTriggerCount + 1);
+    forceNextStopDigit = lowTriggerCount - 1; // 0 -> 1 -> 2 -> 3 -> 4 -> 5
   });
 
   function formatSw(ms) {
-    const totalCs = Math.floor(ms / 10);
+    const totalCs = Math.floor(Math.max(0, ms) / 10);
     const cs = totalCs % 100;
     const totalSec = Math.floor(totalCs / 100);
     const sec = totalSec % 60;
@@ -642,11 +905,20 @@
     return `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
   }
 
-  function forceLastDigitEight(ms) {
+  function forceLastDigit(ms, digit) {
     const totalCs = Math.floor(ms / 10);
     const baseTen = Math.floor(totalCs / 10) * 10;
-    const forcedCs = baseTen + 8;
-    return forcedCs * 10;
+    return (baseTen + digit) * 10;
+  }
+
+  function renderSwDisplays(elapsedMs) {
+    const text = formatSw(elapsedMs);
+    swTime.textContent = text;
+    swAnalogDigital.textContent = text;
+    const secDeg = ((elapsedMs / 1000) % 60) * 6;
+    const minDeg = ((elapsedMs / 60000) % 30) * 12;
+    swSecHand.setAttribute('transform', `rotate(${secDeg.toFixed(2)} 170 170)`);
+    swMinHand.setAttribute('transform', `rotate(${minDeg.toFixed(2)} 170 108)`);
   }
 
   function updateSwButtons() {
@@ -675,11 +947,13 @@
     }
   }
 
-  function renderLaps() {
-    if (laps.length === 0) {
+  function renderLaps(currentTotalMs) {
+    const hasActiveLap = swRunning || swAccumMs > 0;
+    if (!hasActiveLap && laps.length === 0) {
       lapsList.innerHTML = '';
       return;
     }
+
     let minIdx = -1, maxIdx = -1;
     if (laps.length >= 2) {
       let minV = Infinity, maxV = -Infinity;
@@ -688,7 +962,17 @@
         if (v > maxV) { maxV = v; maxIdx = i; }
       });
     }
-    lapsList.innerHTML = laps.map((ms, i) => {
+
+    const activeLapMs = Math.max(0, currentTotalMs - swLapStartMs);
+    const activeNum = laps.length + 1;
+    let html = `
+      <div class="lap-row">
+        <span>랩 ${activeNum}</span>
+        <span id="swLiveLapTime">${formatSw(activeLapMs)}</span>
+      </div>
+    `;
+
+    html += laps.map((ms, i) => {
       const num = laps.length - i;
       const cls = i === minIdx ? 'best' : (i === maxIdx ? 'worst' : '');
       return `
@@ -698,12 +982,18 @@
         </div>
       `;
     }).join('');
+
+    lapsList.innerHTML = html;
   }
 
   function tickSw() {
     if (!swRunning) return;
     const elapsed = swAccumMs + (performance.now() - swStartMs);
-    swTime.textContent = formatSw(elapsed);
+    renderSwDisplays(elapsed);
+    const liveLapEl = document.getElementById('swLiveLapTime');
+    if (liveLapEl) {
+      liveLapEl.textContent = formatSw(elapsed - swLapStartMs);
+    }
     swRaf = requestAnimationFrame(tickSw);
   }
 
@@ -712,18 +1002,22 @@
       swRunning = true;
       swStartMs = performance.now();
       updateSwButtons();
+      renderLaps(swAccumMs);
       tickSw();
     } else {
       swRunning = false;
       cancelAnimationFrame(swRaf);
       const rawElapsed = swAccumMs + (performance.now() - swStartMs);
-      if (forceEightNextStop) {
-        swAccumMs = forceLastDigitEight(rawElapsed);
-        forceEightNextStop = false;
+      if (forceNextStopDigit !== null) {
+        swAccumMs = forceLastDigit(rawElapsed, forceNextStopDigit);
+        forceNextStopDigit = null;
+        lowTriggerCount = 0;
+        highTriggerCount = 0;
       } else {
         swAccumMs = rawElapsed;
       }
-      swTime.textContent = formatSw(swAccumMs);
+      renderSwDisplays(swAccumMs);
+      renderLaps(swAccumMs);
       updateSwButtons();
     }
   });
@@ -734,13 +1028,13 @@
       const lapTime = elapsed - swLapStartMs;
       swLapStartMs = elapsed;
       laps.unshift(lapTime);
-      renderLaps();
+      renderLaps(elapsed);
     } else if (swAccumMs > 0) {
       swAccumMs = 0;
       swLapStartMs = 0;
       laps = [];
-      swTime.textContent = '00:00.00';
-      renderLaps();
+      renderSwDisplays(0);
+      renderLaps(0);
       updateSwButtons();
     }
   });
@@ -824,6 +1118,7 @@
     updateTimerUI();
   });
 
+  renderSwDisplays(0);
   updateSwButtons();
   updateTimerUI();
 })();
